@@ -1,0 +1,9 @@
+.DS_Store
+.ipynb_checkpoints/
+.venv/
+__pycache__/
+.backup*/
+*.html
+*.jsonl
+*.jsonl.gz
+*.part
