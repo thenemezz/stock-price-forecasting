@@ -26,6 +26,7 @@
 ## Файлы
 
 - `EDA.ipynb` – анализ данных и подготовка цели.
+- `ML.ipynb` – самостоятельный ноутбук с классическими моделями для чекпойнта №3.
 - `prices.csv` – дневные котировки MOEX.
 - `practical_value.pdf` – практическая ценность проекта.
 
@@ -35,7 +36,7 @@
    ```bash
    python3 -m venv .venv
    source .venv/bin/activate
-   pip install pandas numpy matplotlib seaborn scipy ipykernel
+   pip install pandas numpy matplotlib seaborn scipy ipykernel scikit-learn nbformat nbconvert
    ```
 2. Скачать с [Яндекс Диска](https://disk.360.yandex.ru/d/droYmMaRYbTZ5Q) архив новостей
    `papernews-FINAL-840k-2026-01-01_2026-10-12.jsonl.gz` и положить рядом с ноутбуком
@@ -44,6 +45,3 @@
    `smartlab_comments_5y.csv.gz` и тоже положить рядом с ноутбуком без распаковки.
    Большие файлы в Git не хранятся.
 4. Открыть `EDA.ipynb` в Jupyter, VS Code, PyCharm или Colab, выбрать ядро из `.venv` и выполнить ячейки по порядку.
-
-Далее планируем обучить текстовые модели и сравнить их на более поздних датах.
-Перед этим нужно проверить привязку новостей к компаниям и точность временных меток.
