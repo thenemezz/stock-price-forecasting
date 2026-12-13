@@ -24,6 +24,78 @@
 в таблицу «акция × торговый день» и сопоставлены с целью. В третьем чекпойнте
 оценили классические модели и сравнили TF-IDF с эмбеддингами заголовков Laya.
 
+## Чекпойнт 4. Сервис на FastAPI
+
+Сервис принимает заголовки по одной акции перед торговой сессией и прогнозирует,
+будет ли цена закрытия выше (`up`) или ниже (`down`) цены открытия.
+Тикер нужен для истории. На прогноз влияют только переданные заголовки.
+
+В `POST /forward` можно выбрать модель из раздела 13 `ML.ipynb`.
+
+| Поле `model` | Как обрабатываются заголовки | Balanced accuracy на тесте |
+|---|---|---|
+| `tfidf` (по умолчанию) | TF-IDF по объединённому тексту | 0,5032 |
+| `laya` | [Laya](https://huggingface.co/convaiinnovations/laya-multilingual) кодирует каждый заголовок отдельно, затем сервис усредняет векторы | 0,5351 |
+
+В обоих случаях направление предсказывает логистическая регрессия. При сборке
+`train.py` обучает два классификатора на 964 примерах из `train`. Для Laya он
+использует готовые эмбеддинги из архива чекпойнта 3. Сама нейросеть заморожена.
+При запросе она обрабатывает новые заголовки локально на CPU. Результаты на
+210 тестовых примерах близки к постоянному прогнозу (0,5). Это учебный сервис.
+
+### Запуск
+
+Нужны Docker Compose v2 и OpenSSL. При первой сборке Docker скачает CPU-версию
+PyTorch и файлы Laya (около 678 МБ) с Hugging Face. Версия Laya и контрольные
+суммы SHA-256 взяты из отчёта чекпойнта 3. Для запуска сервиса после сборки
+доступ к Hugging Face не нужен. Запустите сервис из корня проекта.
+
+```bash
+if [ ! -f .env ]; then
+  (umask 077 && printf 'JWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' \
+    "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > .env)
+fi
+docker compose up -d --build --wait
+```
+
+Откройте [Swagger UI](http://127.0.0.1:8000/docs). Создайте пользователя через
+`POST /register`, затем отправьте те же данные в `POST /login`. В **Authorize**
+вставьте только значение `access_token`. JWT действует один час.
+В `POST /forward` укажите `"model": "laya"` или `"model": "tfidf"`. Если пропустить
+поле, сервис применит TF-IDF. В `GET /info` перечислены доступные модели и тикеры.
+
+### Пример через curl
+
+Для примера нужны curl с поддержкой `--json` и Python 3 для чтения токена.
+
+```bash
+API=http://127.0.0.1:8000
+curl -fsS "$API/health"
+curl -fsS "$API/info"
+
+CREDS=$(printf '{"username":"demo_%s","password":"%s"}' "$(openssl rand -hex 4)" "$(openssl rand -hex 12)")
+curl -fsS "$API/register" --json "$CREDS"
+TOKEN=$(curl -fsS "$API/login" --json "$CREDS" | python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')
+
+curl -fsS "$API/forward" -H "Authorization: Bearer $TOKEN" \
+  --json '{"ticker":"SBER","model":"tfidf","headlines":["Сбербанк увеличил чистую прибыль за квартал"]}'
+curl -fsS "$API/forward" -H "Authorization: Bearer $TOKEN" \
+  --json '{"ticker":"SBER","model":"laya","headlines":["Сбербанк увеличил чистую прибыль за квартал"]}'
+curl -fsS "$API/history?ticker=SBER&model=laya&limit=5&offset=0" -H "Authorization: Bearer $TOKEN"
+```
+
+В ответе на прогноз будут `id`, `ticker`, `model`, время `created_at`, направление `direction`
+и оценка вероятности роста `probability_up`. По `GET /history/{id}` доступны также
+исходные заголовки. История видна только владельцу и отсортирована от новых записей
+к старым. Фильтры `ticker` и `model` можно сочетать или пропустить. Параметр
+`limit` задаёт размер страницы (1–100), `offset` — сколько записей пропустить.
+
+Чтобы сверить обе модели с контрольным примером из чекпойнта 3, выполните
+`docker compose run --rm --no-deps -T api python - < tests/test_models.py`.
+
+Остановить сервис можно командой `docker compose down`. История сохранится
+в томе PostgreSQL. Сохраните локальный `.env` для следующих запусков.
+
 ## Файлы
 
 - `EDA.ipynb` – анализ данных и подготовка цели.
