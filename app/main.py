@@ -9,15 +9,16 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import auth, predictions
-from app.database import Base, Database, engine
-from app.model import load_model
-from app.schemas import Error, Health, Info, Ticker
+from app.database import Database, engine, init_db
+from app.model import load_laya, load_tfidf
+from app.schemas import Error, Health, Info, ModelName, Ticker
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    load_model()
-    Base.metadata.create_all(engine)
+    load_tfidf()
+    load_laya()
+    init_db()
     try:
         yield
     finally:
@@ -42,7 +43,8 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
 def info() -> Info:
     return Info(
         task="Рост или падение цены от открытия до закрытия следующей торговой сессии",
-        model="TF-IDF + Logistic Regression (ML.ipynb, раздел 13)",
+        model="TF-IDF или Laya + Logistic Regression (ML.ipynb, раздел 13)",
+        models=get_args(ModelName),
         tickers=get_args(Ticker),
     )
 
