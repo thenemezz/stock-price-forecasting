@@ -11,6 +11,7 @@ from pydantic import (
 )
 
 Ticker = Literal["SBER", "GAZP", "LKOH", "ROSN", "GMKN", "NVTK", "YDEX"]
+ModelName = Literal["tfidf", "laya"]
 Headline = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=500, pattern=r"^[^\x00]+$"),
@@ -20,6 +21,8 @@ Headline = Annotated[
 class Info(BaseModel):
     task: str
     model: str
+    models: tuple[ModelName, ...]
+    default_model: ModelName = "tfidf"
     tickers: tuple[Ticker, ...]
 
 
@@ -49,6 +52,9 @@ class Token(BaseModel):
 class ForecastRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    model: ModelName = Field(
+        default="tfidf", description="tfidf — частоты слов, laya — нейросетевые признаки"
+    )
     ticker: Ticker = Field(description="Акция, к которой относятся заголовки", examples=["SBER"])
     headlines: list[Headline] = Field(
         min_length=1,
@@ -63,6 +69,7 @@ class Forecast(BaseModel):
 
     id: int
     ticker: Ticker
+    model: ModelName
     created_at: datetime
     probability_up: float = Field(ge=0, le=1, description="Оценка вероятности роста моделью")
 
