@@ -24,6 +24,63 @@
 в таблицу «акция × торговый день» и сопоставлены с целью. В третьем чекпойнте
 оценили классические модели и сравнили TF-IDF с эмбеддингами заголовков Laya.
 
+## Чекпойнт 4. Сервис на FastAPI
+
+Сервис принимает заголовки по одной акции перед торговой сессией и прогнозирует,
+будет ли цена закрытия выше (`up`) или ниже (`down`) цены открытия.
+Тикер нужен для истории. На прогноз влияют только переданные заголовки.
+
+При сборке Docker проверяет SHA-256 архива из чекпойнта 3 и запускает `train.py`.
+Скрипт обучает TF-IDF и логистическую регрессию на 964 строках `train` с настройками
+из раздела 13 `ML.ipynb`. FastAPI загружает модель один раз при старте.
+Для новых заголовков достаточно CPU. На тесте balanced accuracy составила 0,5032,
+что близко к постоянному прогнозу (0,5). Это учебный пример.
+
+### Запуск
+
+Нужны Docker Compose v2 и OpenSSL. В корне проекта выполните команды
+для создания локальных секретов и запуска API с PostgreSQL.
+
+```bash
+if [ ! -f .env ]; then
+  (umask 077 && printf 'JWT_SECRET=%s\nPOSTGRES_PASSWORD=%s\n' \
+    "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > .env)
+fi
+docker compose up -d --build --wait
+```
+
+Откройте [Swagger UI](http://127.0.0.1:8000/docs). Создайте пользователя через
+`POST /register`, затем отправьте те же данные в `POST /login`. В **Authorize**
+вставьте только значение `access_token`. JWT действует один час.
+Теперь можно выполнить `POST /forward` и открыть свои результаты в `GET /history`.
+
+### Пример через curl
+
+Для примера нужны curl с поддержкой `--json` и Python 3 для чтения токена.
+
+```bash
+API=http://127.0.0.1:8000
+curl -fsS "$API/health"
+curl -fsS "$API/info"
+
+CREDS=$(printf '{"username":"demo_%s","password":"%s"}' "$(openssl rand -hex 4)" "$(openssl rand -hex 12)")
+curl -fsS "$API/register" --json "$CREDS"
+TOKEN=$(curl -fsS "$API/login" --json "$CREDS" | python3 -c 'import json, sys; print(json.load(sys.stdin)["access_token"])')
+
+curl -fsS "$API/forward" -H "Authorization: Bearer $TOKEN" \
+  --json '{"ticker":"SBER","headlines":["Сбербанк увеличил чистую прибыль за квартал"]}'
+curl -fsS "$API/history?ticker=SBER&limit=5&offset=0" -H "Authorization: Bearer $TOKEN"
+```
+
+В ответе на прогноз будут `id`, `ticker`, время `created_at`, направление `direction`
+и оценка вероятности роста `probability_up`. По `GET /history/{id}` доступны также
+исходные заголовки. История видна только владельцу и отсортирована от новых записей
+к старым. Фильтр `ticker` необязателен, `limit` задаёт размер страницы (1–100),
+`offset` — сколько записей пропустить.
+
+Остановить сервис можно командой `docker compose down`. История сохранится
+в томе PostgreSQL. Сохраните локальный `.env` для следующих запусков.
+
 ## Файлы
 
 - `EDA.ipynb` – анализ данных и подготовка цели.
