@@ -7,3 +7,12 @@ __pycache__/
 *.jsonl
 *.jsonl.gz
 *.part
+.env
+.env.*
+!.env.example
+*.joblib
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+/laya/
+tasks/
