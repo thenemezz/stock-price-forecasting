@@ -2,17 +2,18 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app import prediction_service as service
-from app.auth import CurrentUser
 from app.database import Database
+from app.routes.auth import CurrentUser
 from app.schemas import (
     Error,
     Forecast,
     ForecastDetails,
     ForecastRequest,
+    HistoryDeletion,
     ModelName,
     Ticker,
 )
+from app.services import predictions as service
 
 router = APIRouter(tags=["Прогнозы"], responses={401: {"model": Error}})
 
@@ -53,3 +54,11 @@ def details(prediction_id: int, user: CurrentUser, db: Database) -> ForecastDeta
     if forecast is None:
         raise HTTPException(404, "Прогноз не найден")
     return forecast
+
+
+@router.delete("/history", summary="Удалить все мои прогнозы")
+def delete_history(user: CurrentUser, db: Database) -> HistoryDeletion:
+    """Безвозвратно удаляет всю историю текущего пользователя по всем тикерам и моделям.
+    Если история пуста, возвращает deleted_count = 0.
+    """
+    return service.clear_history(db, user.id)

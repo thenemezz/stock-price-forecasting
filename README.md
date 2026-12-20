@@ -90,6 +90,7 @@ curl -fsS "$API/forward" -H "Authorization: Bearer $TOKEN" \
 curl -fsS "$API/forward" -H "Authorization: Bearer $TOKEN" \
   --json '{"ticker":"SBER","model":"laya","headlines":["Сбербанк увеличил чистую прибыль за квартал"]}'
 curl -fsS "$API/history?ticker=SBER&model=laya&limit=5&offset=0" -H "Authorization: Bearer $TOKEN"
+curl -fsS "$API/stats"
 ```
 
 В ответе на прогноз будут `id`, `ticker`, `model`, время `created_at`, направление `direction`
@@ -98,11 +99,80 @@ curl -fsS "$API/history?ticker=SBER&model=laya&limit=5&offset=0" -H "Authorizati
 к старым. Фильтры `ticker` и `model` можно сочетать или пропустить. Параметр
 `limit` задаёт размер страницы (1–100), `offset` — сколько записей пропустить.
 
+Публичный `GET /stats` возвращает общую статистику за всё время сбора.
+В `total_requests` входят успешные ответы и перенаправления (`successful_requests`),
+а также ошибки 4xx и 5xx (`failed_requests`). Запросы к `/health`, `/stats` и
+документации не учитываются. Среднее время ответа (`avg_ms`) и квантили
+`p50_ms`, `p95_ms`, `p99_ms` указаны в миллисекундах. До первого запроса
+эти четыре поля равны `null`. Для статистики в PostgreSQL сохраняются
+только HTTP-статус и длительность каждого запроса.
+
+`DELETE /history` безвозвратно удаляет прогнозы текущего пользователя по всем
+тикерам и моделям. Для проверки используйте токен демо-аккаунта из примера.
+После двух успешных прогнозов первый запрос вернёт `{"deleted_count":2}`,
+второй — пустой список. Повторное удаление вернёт `{"deleted_count":0}`.
+
+```bash
+curl -fsS -X DELETE "$API/history" -H "Authorization: Bearer $TOKEN"
+curl -fsS "$API/history" -H "Authorization: Bearer $TOKEN"
+```
+
+### Проверка сервиса и запуск тестов
+
+Из корня проекта после запуска сервиса выполните
+
+```bash
+docker compose ps
+docker compose exec api id -u
+docker compose exec api alembic current
+docker compose exec api alembic check
+docker compose run --rm --build checks
+```
+
+Оба сервиса должны быть `healthy`. Контейнер API работает с UID `10001`.
+Текущая ревизия — `0002 (head)`. Команда `alembic check` проверяет, что
+ORM-модели соответствуют схеме базы. Последняя команда запускает Ruff,
+mypy и pytest в отдельном контейнере. Инструменты разработки не входят
+в образ сервиса.
+
+Тесты API через TestClient используют отдельную временную схему PostgreSQL
+для каждого теста. Alembic создаёт таблицы в ней, а после теста схема удаляется.
+В этих тестах модель возвращает фиксированный прогноз. Два отдельных теста
+проверяют реальные TF-IDF и Laya на контрольных примерах из чекпойнта 3.
+
+Для локальной проверки без Docker в отдельном окружении Python 3.12 выполните
+
+```bash
+python -m pip install -r requirements-api.txt -r requirements-dev.txt
+ruff check .
+mypy
+python -m pytest -q -rs
+```
+
+Без `TEST_DATABASE_URL` используется временная SQLite и тест квантилей
+PostgreSQL пропускается. Без обученных файлов `*.joblib` пропускаются
+соответствующие проверки моделей. Для полного прогона используйте Compose.
+
 Чтобы сверить обе модели с контрольным примером из чекпойнта 3, выполните
 `docker compose run --rm --no-deps -T api python - < tests/test_models.py`.
 
 Остановить сервис можно командой `docker compose down`. История сохранится
 в томе PostgreSQL. Сохраните локальный `.env` для следующих запусков.
+
+### Структура сервиса
+
+| Модуль | Назначение |
+|---|---|
+| `app/main.py` | Создание приложения, загрузка моделей и подключение маршрутов |
+| `app/routes/` | HTTP-маршруты авторизации, прогнозов, истории, статистики и проверки готовности |
+| `app/services/` | Регистрация, проверка JWT, создание прогнозов и управление историей |
+| `app/repositories/` | Чтение и запись прогнозов, сохранение измерений и расчёт квантилей в PostgreSQL |
+| `app/ml/` | Загрузка TF-IDF и Laya, обработка заголовков и расчёт вероятности роста |
+| `app/middleware.py` | Измерение времени ответа и запись HTTP-статуса |
+| `app/schemas.py` | Схемы запросов и ответов Pydantic |
+| `app/database.py` | ORM-модели SQLAlchemy и сессии базы данных |
+
+FastAPI передаёт сессию БД и текущего пользователя в обработчики через `Depends`.
 
 ## Файлы
 

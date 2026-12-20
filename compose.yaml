@@ -29,5 +29,16 @@ services:
       timeout: 3s
       retries: 10
 
+  checks:
+    profiles: ["test"]
+    build:
+      context: .
+      target: checks
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://stocks:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/stocks
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:

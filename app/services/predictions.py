@@ -1,13 +1,20 @@
 from sqlalchemy.orm import Session
 
-from app import prediction_repository as repository
 from app.database import Prediction
-from app.model import predict_growth
-from app.schemas import Forecast, ForecastDetails, ForecastRequest, ModelName, Ticker
+from app.ml.model import predict_growth
+from app.repositories import predictions as repository
+from app.schemas import (
+    Forecast,
+    ForecastDetails,
+    ForecastRequest,
+    HistoryDeletion,
+    ModelName,
+    Ticker,
+)
 
 
 class UnknownVocabularyError(Exception):
-    """В заголовках нет слов из словаря модели."""
+    pass
 
 
 def create_forecast(db: Session, user_id: int, data: ForecastRequest) -> Forecast:
@@ -38,8 +45,10 @@ def get_history(
     return [Forecast.model_validate(record) for record in records]
 
 
-def get_details(
-    db: Session, user_id: int, prediction_id: int
-) -> ForecastDetails | None:
+def get_details(db: Session, user_id: int, prediction_id: int) -> ForecastDetails | None:
     record = repository.find_prediction(db, user_id, prediction_id)
     return ForecastDetails.model_validate(record) if record is not None else None
+
+
+def clear_history(db: Session, user_id: int) -> HistoryDeletion:
+    return HistoryDeletion(deleted_count=repository.delete_predictions(db, user_id))

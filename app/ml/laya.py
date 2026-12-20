@@ -1,5 +1,3 @@
-"""Frozen Laya encoder. See laya_extraction_receipt.json in the checkpoint 3 archive."""
-
 from pathlib import Path
 from threading import Lock
 
@@ -15,7 +13,7 @@ class LayaEncoder:
             tokenizer_file=str(path / "tokenizer/tokenizer.json"), pad_token="<pad>"
         )
         config = ModernBertConfig.from_json_file(path / "encoder/config.json")
-        # В конфигурации Laya настройки RoPE записаны в формате transformers 5.
+        # Laya хранит RoPE в формате Transformers 5, а сервис использует версию 4.
         config.local_rope_theta = config.rope_parameters["sliding_attention"]["rope_theta"]
         config.global_rope_theta = config.rope_parameters["full_attention"]["rope_theta"]
         config.reference_compile = False
@@ -30,14 +28,14 @@ class LayaEncoder:
             None, config=config, state_dict=encoder_weights
         )
         self.encoder.requires_grad_(False).eval()
-        # В чекпойнте 3 к состояниям токенов прибавляли вектор типа «choice» (id 0).
+        # Тип «choice» (id 0) нужен для совместимости с признаками обучающей выборки.
         self.type_embedding = weights["type_emb.weight"][0].float()
         self.lock = Lock()
 
     @torch.inference_mode()
     def encode(self, headlines: list[str]) -> np.ndarray:
-        # Ограничиваем расход памяти на CPU при нескольких одновременных запросах.
         batches = []
+        # Параллельные вызовы энкодера увеличивают пиковый расход памяти.
         with self.lock:
             for start in range(0, len(headlines), 16):
                 inputs = self.tokenizer(
@@ -52,6 +50,5 @@ class LayaEncoder:
                 mask = inputs["attention_mask"].unsqueeze(-1)
                 titles = (states * mask).sum(dim=1) / mask.sum(dim=1)
                 batches.append(titles.numpy())
-        # Каждый заголовок имеет одинаковый вес независимо от длины.
         session = np.concatenate(batches).mean(axis=0, keepdims=True, dtype=np.float64)
         return session.astype(np.float32)

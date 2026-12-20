@@ -1,5 +1,3 @@
-"""Fetch the frozen encoder from the revision recorded in checkpoint 3."""
-
 import hashlib
 import json
 import shutil

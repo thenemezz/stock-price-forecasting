@@ -34,6 +34,14 @@ class Prediction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class RequestMetric(Base):
+    __tablename__ = "request_metrics"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    status_code: Mapped[int]
+    duration_ms: Mapped[float]
+
+
 def get_db() -> Iterator[Session]:
     with Session(engine, expire_on_commit=False) as session:
         yield session

@@ -1,5 +1,3 @@
-"""Fit both headline classifiers from section 13 of ML.ipynb on the CPU."""
-
 import json
 import tarfile
 from io import BytesIO

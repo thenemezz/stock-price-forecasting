@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.database import Prediction
@@ -31,7 +31,12 @@ def list_predictions(
 
 def find_prediction(db: Session, user_id: int, prediction_id: int) -> Prediction | None:
     return db.scalar(
-        select(Prediction).where(
-            Prediction.id == prediction_id, Prediction.user_id == user_id
-        )
+        select(Prediction).where(Prediction.id == prediction_id, Prediction.user_id == user_id)
     )
+
+
+def delete_predictions(db: Session, user_id: int) -> int:
+    statement = delete(Prediction).where(Prediction.user_id == user_id)
+    result = db.connection().execute(statement)
+    db.commit()
+    return result.rowcount

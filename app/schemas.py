@@ -34,6 +34,10 @@ class Error(BaseModel):
     detail: str
 
 
+class HistoryDeletion(BaseModel):
+    deleted_count: int = Field(ge=0, description="Количество удалённых прогнозов", examples=[3])
+
+
 class Credentials(BaseModel):
     username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,32}$", examples=["sergey"])
     password: SecretStr = Field(min_length=8, max_length=128)
@@ -80,3 +84,13 @@ class Forecast(BaseModel):
 
 class ForecastDetails(Forecast):
     headlines: list[str]
+
+
+class Stats(BaseModel):
+    total_requests: int
+    successful_requests: int
+    failed_requests: int
+    avg_ms: float | None
+    p50_ms: float | None
+    p95_ms: float | None
+    p99_ms: float | None

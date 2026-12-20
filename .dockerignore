@@ -1,0 +1,14 @@
+*
+!Dockerfile
+!requirements-*.txt
+!checkpoint3-laya-repro.tar.gz
+!checkpoint3-laya-repro.tar.gz.sha256
+!fetch_laya.py
+!train.py
+!app/
+!migrations/
+!alembic.ini
+!pyproject.toml
+!tests/
+**/__pycache__/
+**/*.pyc

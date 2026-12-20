@@ -20,11 +20,26 @@ COPY --from=data /service/checkpoint3-laya-repro.tar.gz .
 COPY train.py .
 RUN python train.py
 
-FROM base
+FROM base AS runtime
 COPY --from=encoder /service/laya ./laya
 COPY --from=train /service/*.joblib ./
 COPY app/ ./app/
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
+RUN useradd --create-home --uid 10001 service
+USER service
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+
+FROM base AS checks
+COPY requirements-dev.txt .
+RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY --from=runtime /service/ ./
+COPY tests/ ./tests/
+COPY train.py fetch_laya.py pyproject.toml ./
+RUN useradd --create-home --uid 10001 service
+ENV RUFF_CACHE_DIR=/tmp/ruff MYPY_CACHE_DIR=/tmp/mypy
+USER service
+CMD ["sh", "-c", "ruff check . && mypy && pytest -q -p no:cacheprovider"]
+
+FROM runtime AS api
