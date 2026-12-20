@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import JSON, DateTime, ForeignKey, create_engine, func, inspect, text
+from sqlalchemy import JSON, DateTime, ForeignKey, create_engine, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
@@ -32,17 +32,6 @@ class Prediction(Base):
     headlines: Mapped[list[str]] = mapped_column(JSON)
     probability_up: Mapped[float]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-def init_db() -> None:
-    with engine.begin() as conn:
-        Base.metadata.create_all(conn)
-        # История из первой версии API содержит только прогнозы TF-IDF.
-        columns = inspect(conn).get_columns("predictions")
-        if not any(column["name"] == "model" for column in columns):
-            conn.execute(
-                text("ALTER TABLE predictions ADD COLUMN model VARCHAR NOT NULL DEFAULT 'tfidf'")
-            )
 
 
 def get_db() -> Iterator[Session]:

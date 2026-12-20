@@ -58,6 +58,14 @@ fi
 docker compose up -d --build --wait
 ```
 
+Переменные для Compose перечислены в `.env.example`. При каждом старте
+контейнер API выполняет `alembic upgrade head` перед запуском Uvicorn.
+Первая миграция сохраняет пользователей и прогнозы из предыдущих версий
+сервиса. Записям без поля `model` она присваивает `tfidf`.
+Проверить текущую ревизию можно командой `docker compose exec api alembic current`.
+При запуске без Docker задайте `DATABASE_URL` в окружении и выполните
+`alembic upgrade head` из корня проекта до запуска приложения.
+
 Откройте [Swagger UI](http://127.0.0.1:8000/docs). Создайте пользователя через
 `POST /register`, затем отправьте те же данные в `POST /login`. В **Authorize**
 вставьте только значение `access_token`. JWT действует один час.

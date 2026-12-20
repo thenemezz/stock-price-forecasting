@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import auth, predictions
-from app.database import Database, engine, init_db
+from app.database import Database, engine
 from app.model import load_laya, load_tfidf
 from app.schemas import Error, Health, Info, ModelName, Ticker
 
@@ -18,7 +18,6 @@ from app.schemas import Error, Health, Info, ModelName, Ticker
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     load_tfidf()
     load_laya()
-    init_db()
     try:
         yield
     finally:
